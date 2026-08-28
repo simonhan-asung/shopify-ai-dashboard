@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopify 제품 AI 대시보드</title>
+<style>
+  :root {
+    --bg: #0e0f12;
+    --panel: #17181c;
+    --panel-2: #1e2025;
+    --border: #2a2c32;
+    --text: #e8e9ec;
+    --text-dim: #9a9ca3;
+    --accent: #6d8bff;
+    --accent-2: #8f6dff;
+    --good: #3ddc97;
+    --warn: #f5b54a;
+    --danger: #ef5b5b;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Pretendard, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(14,15,18,0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 18px; margin: 0; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  header h1 .badge {
+    font-size: 12px; font-weight: 600; color: var(--accent);
+    background: rgba(109,139,255,0.12); padding: 3px 8px; border-radius: 999px;
+  }
+  .controls { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  input[type="text"], textarea {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  #search { width: 240px; }
+  .toggle {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text-dim);
+    cursor: pointer; user-select: none;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    font-family: inherit;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  button:hover { opacity: 0.85; }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  .btn-primary { background: var(--accent); color: #0e0f12; }
+  .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ai {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: white;
+  }
+  .btn-copy { background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-copy.copied { color: var(--good); border-color: var(--good); }
+
+  .app-layout { display: flex; align-items: flex-start; max-width: 1900px; margin: 0 auto; }
+
+  .outline-sidebar {
+    width: 300px; flex-shrink: 0;
+    height: calc(100vh - 65px);
+    position: sticky; top: 65px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+  }
+  .outline-header {
+    font-size: 12px; font-weight: 700; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.03em;
+    margin-bottom: 10px; padding: 0 6px;
+  }
+  .outline-node { border-bottom: 1px solid var(--border); }
+  .outline-node .outline-node { border-bottom: none; }
+  .outline-row {
+    display: flex; align-items: center; gap: 6px;
+    padding: 9px 6px; cursor: pointer; border-radius: 6px;
+  }
+  .outline-row:hover { background: var(--panel-2); }
+  .outline-row.indent-1 { padding-left: 18px; }
+  .outline-row.indent-2 { padding-left: 30px; }
+  .outline-row.indent-3 { padding-left: 42px; }
+  .outline-title {
+    font-size: 12.5px; font-weight: 600; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  }
+  .outline-count {
+    font-size: 10px; color: var(--text-dim); background: var(--panel-2);
+    border: 1px solid var(--border); padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
+  }
+  .outline-chevron { font-size: 10px; color: var(--text-dim); transition: transform 0.15s; flex-shrink: 0; }
+  .outline-node.expanded > .outline-row .outline-chevron { transform: rotate(180deg); }
+  .outline-children { display: none; padding-left: 6px; }
+  .outline-node.expanded > .outline-children { display: block; }
+  .outline-log-entry {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; margin: 6px 6px 6px 30px; font-size: 11px; overflow: hidden;
+  }
+  .outline-log-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 10px; cursor: pointer;
+  }
+  .outline-log-header:hover { background: rgba(255,255,255,0.03); }
+  .outline-log-time {
+    color: var(--accent); font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  }
+  .outline-log-chevron { font-size: 9px; color: var(--text-dim); transition: transform 0.15s; flex-shrink: 0; }
+  .outline-log-entry.expanded .outline-log-chevron { transform: rotate(180deg); }
+  .outline-log-body { display: none; padding: 0 10px 10px 10px; }
+  .outline-log-entry.expanded .outline-log-body { display: block; }
+  .outline-log-field { color: var(--text-dim); margin-bottom: 3px; line-height: 1.4; word-break: break-word; }
+  .outline-log-field b { color: var(--text); font-weight: 600; }
+  .outline-empty { font-size: 11px; color: var(--text-dim); padding: 6px; line-height: 1.5; }
+
+  .card-save-row { display: flex; justify-content: flex-end; }
+  .btn-save { background: var(--good); color: #0e0f12; }
+
+  main { padding: 24px; flex: 1; min-width: 0; }
+  #status { color: var(--text-dim); font-size: 13px; margin-bottom: 16px; }
+  #error {
+    display: none;
+    background: rgba(239,91,91,0.1);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    font-size: 13px;
+    white-space: pre-wrap;
+  }
+
+  /* 엑셀 업로드 영역 스타일 추가 */
+  #drop-zone {
+    border: 2px dashed var(--accent);
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 24px;
+    border-radius: var(--radius);
+    background-color: rgba(109, 139, 255, 0.05);
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+  #drop-zone:hover {
+    background-color: rgba(109, 139, 255, 0.1);
+  }
+  #drop-zone-text {
+    margin: 0;
+    font-size: 14px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* 이미지 멀티 슬라이더 (정사각형 박스 3개 + 화살표로 넘겨보기) */
+  .img-multi-slider {
+    position: relative;
+    padding: 10px 36px;
+    background: var(--panel-2);
+  }
+  .img-multi-track {
+    display: flex;
+    gap: 6px;
+  }
+  .img-multi-track .thumb-box {
+    flex: 1 1 0;
+    aspect-ratio: 1 / 1;
+    background: var(--bg);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .img-multi-track .thumb-box:hover { opacity: 0.85; }
+  .img-multi-track .thumb-box img {
+    width: 100%; height: 100%; object-fit: contain;
+  }
+  .img-multi-track .thumb-box .num {
+    position: absolute; top: 4px; left: 4px;
+    background: rgba(0,0,0,0.55); color: white;
+    font-size: 10px; padding: 1px 5px; border-radius: 999px; z-index: 1;
+  }
+  .img-multi-track .thumb-box .empty { font-size: 10px; color: var(--text-dim); text-align: center; padding: 4px; cursor: default; }
+  .slider-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(0,0,0,0.55); color: white; border: none;
+    font-size: 16px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0; z-index: 2;
+  }
+  .slider-arrow:hover { background: rgba(0,0,0,0.8); opacity: 1; }
+  .slider-prev { left: 4px; }
+  .slider-next { right: 4px; }
+  .slider-counter {
+    position: absolute; bottom: 4px; right: 8px;
+    background: rgba(0,0,0,0.55); color: white;
+    font-size: 10px; padding: 2px 8px; border-radius: 999px; z-index: 2;
+  }
+
+  /* 메타필드 팝업 스타일 */
+  .metafield-popup {
+    position: fixed;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    z-index: 1000;
+    min-width: 300px;
+    max-width: 400px;
+  }
+  .metafield-popup-header {
+    font-size: 13px; font-weight: 700; margin-bottom: 12px; color: var(--text);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .metafield-popup-close {
+    background: none; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer; padding: 0;
+  }
+  .metafield-popup-close:hover { color: var(--text); }
+  .metafield-item {
+    margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .metafield-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .metafield-label-row {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
+  }
+  .metafield-label { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; }
+  .metafield-ai-btn { padding: 4px 8px; font-size: 10px; }
+  .metafield-input {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 8px; border-radius: 6px; font-size: 12px; font-family: inherit;
+  }
+  .metafield-input:focus { outline: none; border-color: var(--accent); }
+  .metafield-actions {
+    display: flex; gap: 6px; margin-top: 12px;
+  }
+  .metafield-save {
+    background: var(--accent); color: #0e0f12; flex: 1;
+  }
+  .metafield-cancel {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border); flex: 1;
+  }
+
+  .card-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card-title { font-size: 15px; font-weight: 700; line-height: 1.4; }
+  .card-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(109,139,255,0.12); color: var(--accent);
+  }
+  .price-range { font-size: 13px; font-weight: 600; color: var(--good); margin-top: 4px; }
+
+  .variants-wrap { max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table.variants { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.variants th {
+    position: sticky; top: 0;
+    background: var(--panel-2); text-align: left;
+    padding: 6px 8px; color: var(--text-dim); font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  table.variants td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  table.variants tr:last-child td { border-bottom: none; }
+  .missing-badge {
+    font-size: 10px; color: var(--warn); background: rgba(245,181,74,0.12);
+    padding: 2px 6px; border-radius: 999px; font-weight: 600;
+  }
+
+  .field-block { display: flex; flex-direction: column; gap: 6px; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; }
+  .field-label { font-size: 12px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; display: flex; align-items: center; }
+  .field-actions { display: flex; gap: 6px; }
+  .field-block textarea { width: 100%; min-height: 64px; resize: vertical; }
+  .field-block input[type="text"] { width: 100%; }
+  .empty-hint { font-size: 11px; color: var(--warn); }
+
+  .field-block.app-only-field,
+  .metafield-item.app-only-field {
+    border: 1.5px solid var(--danger);
+    border-radius: 10px;
+    padding: 10px;
+    background: rgba(239, 91, 91, 0.05);
+  }
+  .app-only-badge {
+    font-size: 9px; font-weight: 700; color: var(--danger);
+    background: rgba(239, 91, 91, 0.12); border: 1px solid var(--danger);
+    padding: 1px 7px; border-radius: 999px; margin-left: 8px;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+
+  .view-toggle {
+    display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .view-toggle button {
+    background: var(--panel-2); color: var(--text-dim); border-radius: 0;
+    padding: 7px 12px;
+  }
+  .view-toggle button.active { background: var(--accent); color: #0e0f12; }
+  .view-toggle button:hover { opacity: 1; }
+
+  .grid.list-mode {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .list-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .list-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; cursor: pointer;
+  }
+  .list-row:hover { background: var(--panel-2); }
+  .list-thumb {
+    width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex-shrink: 0;
+    background: var(--panel-2); display: flex; align-items: center; justify-content: center;
+  }
+  .list-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .list-thumb .empty { font-size: 8px; color: var(--text-dim); }
+  .list-main { flex: 1; min-width: 0; }
+  .list-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .list-meta { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+  .list-price { font-size: 13px; font-weight: 600; color: var(--good); min-width: 90px; text-align: right; }
+  .list-chevron { font-size: 12px; color: var(--text-dim); transition: transform 0.15s; }
+  .list-item.expanded .list-chevron { transform: rotate(180deg); }
+  .list-detail { display: none; border-top: 1px solid var(--border); }
+  .list-item.expanded .list-detail { display: block; }
+  .list-detail .card { border: none; border-radius: 0; }
+
+  #empty-state { text-align: center; color: var(--text-dim); padding: 80px 0; }
+  .spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid var(--border); border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛍️ Shopify 제품 AI 대시보드 <span class="badge" id="count-badge">-</span></h1>
+  <div class="controls">
+    <div class="view-toggle">
+      <button class="active" data-view="gallery" onclick="setView('gallery')">🖼 갤러리</button>
+      <button data-view="list" onclick="setView('list')">📋 리스트</button>
+    </div>
+    <div class="view-toggle">
+      <button class="active" data-sort="excel" onclick="setSort('excel')">⬇️ 엑셀 순서</button>
+      <button data-sort="alpha" onclick="setSort('alpha')">🔤 알파벳 순</button>
+    </div>
+    <input type="text" id="search" placeholder="상품명 검색...">
+    <label class="toggle">
+      <input type="checkbox" id="missing-only">
+      빈 칸 있는 상품만
+    </label>
+    <button class="btn-ghost" id="refresh-btn">↻ 새로고침</button>
+  </div>
+</header>
+
+<div class="app-layout">
+  <aside class="outline-sidebar">
+    <div class="outline-header">📜 업데이트 히스토리</div>
+    <div id="outline-list"></div>
+  </aside>
+
+  <main>
+    <!-- 엑셀 드래그 앤 드롭 영역 추가 -->
+    <div id="drop-zone">
+      <p id="drop-zone-text">📥 여기에 엑셀 파일을 드래그 앤 드롭 하거나 클릭하여 업로드하세요 (.xlsx, .xls)</p>
+      <input type="file" id="file-input" accept=".xlsx, .xls" style="display: none;">
+    </div>
+
+    <div id="status">불러오는 중...</div>
+    <div id="error"></div>
+    <div class="grid" id="grid"></div>
+    <div id="empty-state" style="display:none;">표시할 상품이 없습니다.</div>
+  </main>
+</div>
+
+<div id="metafield-popup" class="metafield-popup" style="display:none;">
+  <div class="metafield-popup-header">
+    <span>🖼 이미지 Alt Text</span>
+    <button class="metafield-popup-close" onclick="closeMetafieldPopup()">✕</button>
+  </div>
+  <div id="metafield-content"></div>
+</div>
+
+<script>
+let allProducts = [];
+let excelOrder = [];
+let currentSort = 'excel';
+
+const grid = document.getElementById('grid');
+const statusEl = document.getElementById('status');
+const errorEl = document.getElementById('error');
+const countBadge = document.getElementById('count-badge');
+const emptyState = document.getElementById('empty-state');
+
+// 엑셀 업로드 스크립트 추가 영역
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const dropZoneText = document.getElementById('drop-zone-text');
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.style.backgroundColor = 'rgba(109, 139, 255, 0.15)';
+});
+
+dropZone.addEventListener('dragleave', () => {
+    dropZone.style.backgroundColor = 'rgba(109, 139, 255, 0.05)';
+});
+
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.style.backgroundColor = 'rgba(109, 139, 255, 0.05)';
+    if (e.dataTransfer.files.length > 0) {
+        uploadExcel(e.dataTransfer.files[0]);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        uploadExcel(e.target.files[0]);
+    }
+});
+
+function uploadExcel(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    dropZoneText.innerHTML = "⏳ 엑셀을 분석 중입니다...";
+
+    fetch("/api/upload_excel", {
+        method: "POST",
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.error) {
+            alert("오류: " + data.error);
+            resetDropZone();
+        } else {
+            alert(data.count + "개의 상품을 성공적으로 불러왔습니다!");
+            resetDropZone();
+
+            // 기존 제품 배열을 엑셀 데이터로 완전히 덮어쓰고 화면을 렌더링
+            allProducts = data.products;
+            excelOrder = data.products.map(p => p.handle);
+            currentSort = 'excel';
+            updateSortButtons();
+            mergeAppData();
+            statusEl.textContent = `✓ 엑셀 파일 로드 완료: ${file.name}`;
+            render();
+        }
+    })
+    .catch(err => {
+        alert("업로드 실패: " + err);
+        resetDropZone();
+    });
+}
+
+function resetDropZone() {
+    dropZoneText.innerHTML = "📥 여기에 엑셀 파일을 드래그 앤 드롭 하거나 클릭하여 업로드하세요 (.xlsx, .xls)";
+    fileInput.value = ""; // 동일한 파일을 다시 선택할 수 있도록 초기화
+}
+// 엑셀 업로드 스크립트 끝
+
+
+function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function stripHtml(html) {
+  if (!html) return '';
+  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function priceRange(variants) {
+  const prices = variants.map(v => v.price).filter(p => p !== null && p !== undefined);
+  if (prices.length === 0) return '-';
+  const min = Math.min(...prices), max = Math.max(...prices);
+  return min === max ? `$${min.toFixed(2)}` : `$${min.toFixed(2)} ~ $${max.toFixed(2)}`;
+}
+
+function getProductImages(product) {
+  // index는 1부터 시작하는 실제 이미지 순번 (Shopify에서 handle+순번으로 조회할 때 사용)
+  // BigQuery에는 이미지가 최대 3개(product_main_image/gallery_2/gallery_3)까지만 있는데,
+  // Shopify에 등록된 전체 이미지 목록(_fullImages)을 백그라운드로 불러온 뒤에는
+  // 그 값이 있으면 그것을 우선 사용해서 3개보다 많은 이미지도 슬라이드로 보여준다.
+  if (product._fullImages && product._fullImages.length > 0) {
+    return product._fullImages;
+  }
+  const images = [];
+  if (product.image1) images.push({ url: product.image1, index: 1 });
+  if (product.image2) images.push({ url: product.image2, index: 2 });
+  if (product.image3) images.push({ url: product.image3, index: 3 });
+  return images;
+}
+
+// Shopify에서 제품의 전체 이미지 목록을 백그라운드로 조회 (동시 요청 수를 제한해서 순차 처리).
+// 3개보다 많은 이미지가 확인되면 슬라이더를 다시 그려서 화살표가 끝없이 넘어가도록 갱신한다.
+let _imageFetchQueue = [];
+let _imageFetchInFlight = 0;
+const IMAGE_FETCH_CONCURRENCY = 4;
+
+function queueProductImageFetch(handle) {
+  const product = getProduct(handle);
+  if (!product || product._imagesFetched || _imageFetchQueue.includes(handle)) return;
+  _imageFetchQueue.push(handle);
+  pumpImageFetchQueue();
+}
+
+function pumpImageFetchQueue() {
+  while (_imageFetchInFlight < IMAGE_FETCH_CONCURRENCY && _imageFetchQueue.length > 0) {
+    const handle = _imageFetchQueue.shift();
+    _imageFetchInFlight++;
+    fetch(`/api/product_images/${encodeURIComponent(handle)}`)
+      .then(res => res.json())
+      .then(data => {
+        const product = getProduct(handle);
+        if (!product) return;
+        const images = data.images || [];
+        // Shopify 쪽 이미지가 BigQuery의 3개보다 많을 때만 슬라이더 데이터를 교체
+        if (images.length > 3) {
+          product._fullImages = images;
+          const wrap = document.getElementById(`imgwrap-${handle}`);
+          if (wrap) wrap.innerHTML = imageSliderInner(product);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        const p = getProduct(handle);
+        if (p) p._imagesFetched = true;
+        _imageFetchInFlight--;
+        pumpImageFetchQueue();
+      });
+  }
+}
+
+function thumbBoxHTML(img, handle) {
+  return `
+    <div class="thumb-box" onclick="openImagePopup('${handle}', ${img.index}, event)">
+      <span class="num">${img.index}</span>
+      <img src="${esc(img.url)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'num\\'>${img.index}</span><span class=\\'empty\\'>이미지 로드 실패</span>'">
+    </div>
+  `;
+}
+
+function renderTrackHTML(images, start, handle) {
+  const count = images.length;
+  const visible = Math.min(3, count);
+  let html = '';
+  for (let i = 0; i < visible; i++) {
+    html += thumbBoxHTML(images[(start + i) % count], handle);
+  }
+  return html;
+}
+
+// 정사각형 박스 3개를 한 페인에 보여주고, 이미지가 3개보다 많으면 화살표로 계속 넘어간다
+// (순환 방식이라 10개든 몇 개든 화살표만 누르면 끝없이 다음/이전으로 이동).
+// 이미지 전체가 잘리지 않도록 object-fit: contain을 사용 (CSS 참고).
+// id가 고정된 wrap으로 감싸서, Shopify 전체 이미지 목록이 늦게 도착해도 그 안쪽만 다시 그릴 수 있게 한다.
+function imageSlider(product) {
+  return `<div class="img-slider-wrap" id="imgwrap-${esc(product.handle)}">${imageSliderInner(product)}</div>`;
+}
+
+function imageSliderInner(product) {
+  const images = getProductImages(product);
+  const handle = esc(product.handle);
+
+  if (images.length === 0) {
+    return `<div class="img-multi-slider"><div class="img-multi-track"><div class="thumb-box"><span class="empty">이미지 없음</span></div></div></div>`;
+  }
+
+  const hasMore = images.length > 3;
+  return `
+    <div class="img-multi-slider" id="slider-${handle}" data-start="0">
+      ${hasMore ? `<button class="slider-arrow slider-prev" onclick="event.stopPropagation(); slideImage('${handle}', -1)">‹</button>` : ''}
+      <div class="img-multi-track" id="track-${handle}">${renderTrackHTML(images, 0, handle)}</div>
+      ${hasMore ? `<button class="slider-arrow slider-next" onclick="event.stopPropagation(); slideImage('${handle}', 1)">›</button>` : ''}
+      ${hasMore ? `<div class="slider-counter">${images.length}장</div>` : ''}
+    </div>
+  `;
+}
+
+function slideImage(handle, delta) {
+  const slider = document.getElementById(`slider-${handle}`);
+  const track = document.getElementById(`track-${handle}`);
+  const product = getProduct(handle);
+  if (!slider || !track || !product) return;
+  const images = getProductImages(product);
+  const count = images.length;
+  if (count === 0) return;
+  let start = parseInt(slider.dataset.start, 10) || 0;
+  start = (start + delta + count) % count;
+  slider.dataset.start = start;
+  track.innerHTML = renderTrackHTML(images, start, handle);
+}
+
+function variantsTable(variants) {
+  const rows = variants.map(v => `
+    <tr>
+      <td>${esc(v.sku) || '-'}</td>
+      <td>$${(v.price ?? 0).toFixed(2)}</td>
+      <td>${v.compare_at_price ? '$' + v.compare_at_price.toFixed(2) : '-'}</td>
+      <td>${esc(v.barcode) || '-'}</td>
+    </tr>
+  `).join('');
+  return `
+    <div class="variants-wrap">
+      <table class="variants">
+        <thead><tr><th>SKU</th><th>가격</th><th>할인 전가</th><th>바코드</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function isMissing(p) {
+  return !p.description || stripHtml(p.description).length < 10 || !p.tags || !p.category || !p.seo_description;
+}
+
+function fieldBlock(product, field, label, isTextarea, showAiButton = true) {
+  const value = product[field] || '';
+  const displayValue = field === 'description' ? stripHtml(value) : value;
+  const inputTag = isTextarea
+    ? `<textarea id="${field}-${product.handle}" placeholder="비어 있음">${esc(displayValue)}</textarea>`
+    : `<input type="text" id="${field}-${product.handle}" placeholder="비어 있음" value="${esc(displayValue)}">`;
+
+  const source = (product._src && product._src[field]) || 'bq';
+  const isAppOnly = source === 'app';
+
+  return `
+    <div class="field-block ${isAppOnly ? 'app-only-field' : ''}" id="fieldblock-${field}-${esc(product.handle)}">
+      <div class="field-head">
+        <span class="field-label">${label}${isAppOnly ? '<span class="app-only-badge">APP ONLY</span>' : ''}</span>
+        <div class="field-actions">
+          ${showAiButton ? `<button class="btn-ai" onclick="generateField('${product.handle}', '${field}')" id="gen-${field}-${product.handle}">🤖 AI 생성</button>` : ''}
+          <button class="btn-copy" onclick="copyField('${product.handle}', '${field}', this)">📋 복사</button>
+        </div>
+      </div>
+      ${inputTag}
+      ${!displayValue && showAiButton ? '<div class="empty-hint">⚠ 비어있음 — AI 생성 버튼을 눌러보세요</div>' : ''}
+    </div>
+  `;
+}
+
+function applyFieldSourceUI(handle, field, source) {
+  const block = document.getElementById(`fieldblock-${field}-${handle}`);
+  if (!block) return;
+  block.classList.toggle('app-only-field', source === 'app');
+  const label = block.querySelector('.field-label');
+  if (!label) return;
+  const existingBadge = label.querySelector('.app-only-badge');
+  if (source === 'app' && !existingBadge) {
+    const badge = document.createElement('span');
+    badge.className = 'app-only-badge';
+    badge.textContent = 'APP ONLY';
+    label.appendChild(badge);
+  } else if (source !== 'app' && existingBadge) {
+    existingBadge.remove();
+  }
+}
+
+// BigQuery 원본 값과 Google Drive 히스토리(앱 전용 데이터)를 병합.
+// BigQuery에 실제 값이 있으면 항상 그 값이 우선(override)하고,
+// BigQuery에 값이 없는데 앱에서 저장한 값이 있으면 그 값을 쓰되 "APP ONLY"로 표시한다.
+// (category는 BigQuery 스키마에 아예 없는 필드라 항상 app 소스가 됨)
+function mergeAppData() {
+  const latestByHandle = {};
+  allLogs.forEach(entry => {
+    if (entry.handle && !latestByHandle[entry.handle]) {
+      latestByHandle[entry.handle] = entry.data || {};
+    }
+  });
+
+  allProducts.forEach(product => {
+    if (!product._bq) {
+      product._bq = {
+        description: product.description || '',
+        tags: product.tags || '',
+        seo_description: product.seo_description || '',
+      };
+    }
+    const appData = latestByHandle[product.handle] || {};
+    product._src = product._src || {};
+
+    ['description', 'tags', 'seo_description'].forEach(field => {
+      const bqVal = (product._bq[field] || '').trim();
+      const appVal = (appData[field] || '').trim();
+      if (bqVal) {
+        product[field] = product._bq[field];
+        product._src[field] = 'bq';
+      } else if (appVal) {
+        product[field] = appData[field];
+        product._src[field] = 'app';
+      } else {
+        product[field] = '';
+        product._src[field] = 'bq';
+      }
+    });
+
+    const categoryVal = (appData.category || '').trim();
+    product.category = categoryVal || '';
+    product._src.category = categoryVal ? 'app' : 'bq';
+  });
+}
+
+function cardInfoHTML(product) {
+  const missing = isMissing(product);
+  return `
+    <div>
+      <div class="card-title">${esc(product.title)} ${missing ? '<span class="missing-badge">빈 칸 있음</span>' : ''}</div>
+      <div class="card-sub">handle: ${esc(product.handle)} · variants ${product.variants.length}개</div>
+      <div class="price-range">${priceRange(product.variants)}</div>
+      <div class="chips">
+        ${(product.collections || '').split(',').filter(Boolean).map(c => `<span class="chip">${esc(c.trim())}</span>`).join('') || '<span class="chip">미분류</span>'}
+      </div>
+    </div>
+  `;
+}
+
+function cardDetailHTML(product) {
+  return `
+    ${imageSlider(product)}
+    <div class="card-body">
+      ${cardInfoHTML(product)}
+
+      ${variantsTable(product.variants)}
+
+      ${fieldBlock(product, 'description', '설명 (Description)', true, false)}
+      ${fieldBlock(product, 'tags', '태그 (Tags)', false, false)}
+      ${fieldBlock(product, 'category', 'Shopify 카테고리', false)}
+      ${fieldBlock(product, 'seo_description', 'SEO 메타 설명', true)}
+
+      <div class="card-save-row">
+        <button class="btn-save" onclick="saveProductToBQ('${esc(product.handle)}')" id="save-${esc(product.handle)}">💾 BigQuery에 저장</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderCard(product) {
+  return `
+    <div class="card" data-handle="${esc(product.handle)}">
+      ${cardDetailHTML(product)}
+    </div>
+  `;
+}
+
+function renderListItem(product) {
+  const missing = isMissing(product);
+  const thumb = product.image1
+    ? `<img src="${esc(product.image1)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'empty\\'>없음</span>'">`
+    : `<span class="empty">없음</span>`;
+
+  return `
+    <div class="list-item" data-handle="${esc(product.handle)}">
+      <div class="list-row" onclick="toggleListItem('${esc(product.handle)}')">
+        <div class="list-thumb">${thumb}</div>
+        <div class="list-main">
+          <div class="list-title">${esc(product.title)} ${missing ? '<span class="missing-badge">빈 칸 있음</span>' : ''}</div>
+          <div class="list-sub">handle: ${esc(product.handle)} · variants ${product.variants.length}개 · ${(product.collections || '').split(',').filter(Boolean).join(', ') || '미분류'}</div>
+        </div>
+        <div class="list-meta">
+          <div class="list-price">${priceRange(product.variants)}</div>
+          <div class="list-chevron">▼</div>
+        </div>
+      </div>
+      <div class="list-detail">
+        <div class="card">${cardDetailHTML(product)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleListItem(handle) {
+  const item = document.querySelector(`.list-item[data-handle="${CSS.escape(handle)}"]`);
+  if (item) item.classList.toggle('expanded');
+}
+
+let currentView = 'gallery';
+
+function setView(view) {
+  currentView = view;
+  document.querySelectorAll('.view-toggle button[data-view]').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === view);
+  });
+  grid.classList.toggle('list-mode', view === 'list');
+  render();
+}
+
+function setSort(sort) {
+  currentSort = sort;
+  updateSortButtons();
+  render();
+}
+
+function updateSortButtons() {
+  document.querySelectorAll('.view-toggle button[data-sort]').forEach(b => {
+    b.classList.toggle('active', b.dataset.sort === currentSort);
+  });
+}
+
+function render() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const missingOnly = document.getElementById('missing-only').checked;
+
+  let filtered = allProducts.filter(p => {
+    if (q && !p.title.toLowerCase().includes(q) && !p.handle.toLowerCase().includes(q)) return false;
+    if (missingOnly && !isMissing(p)) return false;
+    return true;
+  });
+
+  // 정렬 적용
+  if (currentSort === 'alpha') {
+    filtered.sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  } else if (currentSort === 'excel' && excelOrder.length > 0) {
+    filtered.sort((a, b) => excelOrder.indexOf(a.handle) - excelOrder.indexOf(b.handle));
+  }
+
+  countBadge.textContent = `${filtered.length} / ${allProducts.length}`;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '';
+    emptyState.style.display = 'block';
+    return;
+  }
+  emptyState.style.display = 'none';
+  grid.innerHTML = currentView === 'list'
+    ? filtered.map(renderListItem).join('')
+    : filtered.map(renderCard).join('');
+
+  // 화면에 보이는 제품들의 Shopify 전체 이미지 개수를 백그라운드로 확인해서
+  // 3개보다 많으면 화살표 슬라이더가 그만큼 계속 넘어가도록 갱신한다.
+  filtered.forEach(p => queueProductImageFetch(p.handle));
+}
+
+async function loadProducts() {
+  statusEl.textContent = '⏳ BigQuery에서 제품 불러오는 중...';
+  errorEl.style.display = 'none';
+  try {
+    const res = await fetch('/api/products');
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    allProducts = data.products;
+    mergeAppData();
+    statusEl.textContent = `✓ 마지막 업데이트: ${new Date().toLocaleTimeString('ko-KR')}`;
+    render();
+  } catch (e) {
+    statusEl.textContent = '';
+    errorEl.style.display = 'block';
+    errorEl.textContent = '❌ 제품을 불러오지 못했습니다: ' + e.message;
+  }
+}
+
+function getProduct(handle) {
+  return allProducts.find(p => p.handle === handle);
+}
+
+async function generateField(handle, field) {
+  const product = getProduct(handle);
+  const btn = document.getElementById(`gen-${field}-${handle}`);
+  const input = document.getElementById(`${field}-${handle}`);
+  btn.disabled = true;
+  btn.textContent = '생성 중...';
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        field,
+        title: product.title,
+        collections: product.collections,
+        description: stripHtml(product.description),
+      }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    input.value = data.text;
+    product[field] = data.text;
+    // 방금 생성한 값은 BigQuery에 반영된 것이 아니므로 "app only"로 표시
+    if (!product._src) product._src = {};
+    product._src[field] = 'app';
+    applyFieldSourceUI(handle, field, 'app');
+  } catch (e) {
+    alert('생성 실패: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🤖 AI 생성';
+  }
+}
+
+function copyField(handle, field, btn) {
+  const input = document.getElementById(`${field}-${handle}`);
+  navigator.clipboard.writeText(input.value).then(() => {
+    btn.textContent = '✓ 복사됨';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 복사'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+document.getElementById('search').addEventListener('input', render);
+document.getElementById('missing-only').addEventListener('change', render);
+document.getElementById('refresh-btn').addEventListener('click', loadProducts);
+
+// 이미지 클릭 시 뜨는 Alt Text 팝업
+// - Shopify에 실제 altText가 있으면 그 값을 우선 표시 (source: 'shopify')
+// - 없고 앱(구글드라이브 히스토리)에만 저장된 값이 있으면 그 값을 표시하고 빨간 테두리로 "APP ONLY" 표시
+// - 저장 시 Shopify productImageUpdate로 실제 반영을 시도하고, 항상 히스토리에도 diff만 기록한다
+let currentPopupCtx = null; // { handle, index, productGid, imageGid, shopifyAlt }
+
+function getLatestAppFieldValue(handle, field) {
+  // allLogs는 항상 최신순(내림차순)으로 정렬되어 있음
+  for (const entry of allLogs) {
+    if (entry.handle === handle && entry.data && Object.prototype.hasOwnProperty.call(entry.data, field)) {
+      return entry.data[field];
+    }
+  }
+  return null;
+}
+
+function openImagePopup(handle, index, event) {
+  event.stopPropagation();
+  const product = getProduct(handle);
+  if (!product) return;
+  const images = getProductImages(product);
+  const imgData = images.find(im => im.index === index);
+  const imageUrl = imgData ? imgData.url : '';
+
+  currentPopupCtx = { handle, index, productGid: null, imageGid: null, shopifyAlt: null };
+
+  const appAlt = getLatestAppFieldValue(handle, `image${index}_alt_text`);
+  renderImagePopup({ imageUrl, altText: appAlt || '', source: appAlt ? 'app' : 'shopify', loading: true }, event);
+
+  fetch(`/api/image_info/${encodeURIComponent(handle)}/${index}`)
+    .then(res => res.json())
+    .then(data => {
+      const img = data.image;
+      if (img) {
+        currentPopupCtx.productGid = data.product_id;
+        currentPopupCtx.imageGid = img.id;
+        currentPopupCtx.shopifyAlt = img.alt_text || '';
+      }
+      const shopifyAlt = (img && img.alt_text) ? img.alt_text : '';
+      const finalAlt = shopifyAlt || appAlt || '';
+      const source = shopifyAlt ? 'shopify' : (appAlt ? 'app' : 'shopify');
+      renderImagePopup({ imageUrl, altText: finalAlt, source, loading: false }, event);
+    })
+    .catch(err => {
+      console.error('Shopify 이미지 정보 로드 실패:', err);
+      renderImagePopup({ imageUrl, altText: appAlt || '', source: appAlt ? 'app' : 'shopify', loading: false }, event);
+    });
+}
+
+function renderImagePopup(state, event) {
+  const popup = document.getElementById('metafield-popup');
+  const content = document.getElementById('metafield-content');
+  const isAppOnly = state.source === 'app';
+
+  content.innerHTML = `
+    ${state.imageUrl ? `<div style="width:100%;aspect-ratio:1/1;background:var(--panel-2);border-radius:8px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${esc(state.imageUrl)}" style="width:100%;height:100%;object-fit:contain;"></div>` : ''}
+    <div class="metafield-item ${isAppOnly ? 'app-only-field' : ''}">
+      <div class="metafield-label-row">
+        <div class="metafield-label">Alt Text${isAppOnly ? '<span class="app-only-badge">APP ONLY</span>' : ''}</div>
+        <button class="btn-ai metafield-ai-btn" onclick="generateAltTextAI(this)" ${state.loading ? 'disabled' : ''}>🤖 AI 생성</button>
+      </div>
+      <input type="text" class="metafield-input" id="alt-text-input" value="${esc(state.altText)}" placeholder="${state.loading ? 'Shopify에서 불러오는 중...' : '값 입력'}">
+      ${state.loading ? '<div class="empty-hint">⏳ Shopify에서 alt text 조회 중...</div>' : ''}
+    </div>
+    <div class="metafield-actions">
+      <button class="btn metafield-save" onclick="saveImageAltText()" ${state.loading ? 'disabled' : ''}>저장</button>
+      <button class="btn metafield-cancel" onclick="closeMetafieldPopup()">취소</button>
+    </div>
+  `;
+
+  popup.style.display = 'block';
+
+  setTimeout(() => {
+    const rect = event.target.getBoundingClientRect();
+    const popupRect = popup.getBoundingClientRect();
+
+    let left = rect.left + rect.width / 2 - popupRect.width / 2;
+    let top = rect.top + rect.height + 10;
+
+    if (left < 10) left = 10;
+    if (left + popupRect.width > window.innerWidth - 10) {
+      left = window.innerWidth - popupRect.width - 10;
+    }
+    if (top + popupRect.height > window.innerHeight - 10) {
+      top = rect.top - popupRect.height - 10;
+    }
+
+    popup.style.left = left + 'px';
+    popup.style.top = top + 'px';
+  }, 0);
+}
+
+function closeMetafieldPopup() {
+  document.getElementById('metafield-popup').style.display = 'none';
+  currentPopupCtx = null;
+}
+
+function generateAltTextAI(btn) {
+  if (!currentPopupCtx) return;
+  const product = getProduct(currentPopupCtx.handle) || {};
+  const input = document.getElementById('alt-text-input');
+
+  btn.disabled = true;
+  const originalText = btn.textContent;
+  btn.textContent = '생성 중...';
+
+  fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      field: 'image_metafield',
+      meta_key: 'alt_text',
+      title: product.title || '',
+      collections: product.collections || '',
+    }),
+  })
+    .then(res => res.json())
+    .then(data => {
+      if (data.error) throw new Error(data.error);
+      input.value = data.text;
+    })
+    .catch(err => {
+      alert('AI 생성 실패: ' + err.message);
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.textContent = originalText;
+    });
+}
+
+async function saveImageAltText() {
+  if (!currentPopupCtx) return;
+  const { handle, index, productGid, imageGid, shopifyAlt } = currentPopupCtx;
+  const input = document.getElementById('alt-text-input');
+  const newAlt = (input.value || '').trim();
+
+  const appAlt = getLatestAppFieldValue(handle, `image${index}_alt_text`);
+  const previousDisplayed = (shopifyAlt || appAlt || '').trim();
+
+  if (newAlt === previousDisplayed) {
+    alert('변경된 내용이 없습니다.');
+    return;
+  }
+
+  const saveBtn = document.querySelector('.metafield-save');
+  saveBtn.disabled = true;
+  saveBtn.textContent = '저장 중...';
+
+  let shopifySaved = false;
+  if (productGid && imageGid) {
+    try {
+      const res = await fetch('/api/update_image_alt_text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: productGid, image_id: imageGid, alt_text: newAlt }),
+      });
+      const data = await res.json();
+      if (!data.error) {
+        shopifySaved = true;
+        currentPopupCtx.shopifyAlt = newAlt;
+      }
+    } catch (e) {
+      console.error('Shopify alt text 저장 실패:', e);
+    }
+  }
+
+  // 히스토리(구글드라이브)에는 실제로 바뀐 필드만 남긴다 — "앱에서 업데이트한 것"만 히스토리에 보이도록
+  const product = getProduct(handle);
+  const fieldKey = `image${index}_alt_text`;
+  const fields = {
+    title: product ? product.title : '',
+    [fieldKey]: newAlt,
+    _changed: [fieldKey],
+  };
+
+  try {
+    const res = await fetch('/api/save_product', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handle, fields }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    const now = new Date();
+    allLogs.unshift({ handle, changed_at: now.toISOString(), data: fields });
+    expandedNodes.add(`y:${now.getFullYear()}`);
+    expandedNodes.add(`m:${now.getFullYear()}-${now.getMonth() + 1}`);
+    expandedNodes.add(`d:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`);
+    renderOutlineTree();
+  } catch (e) {
+    console.error('히스토리 저장 실패:', e);
+  }
+
+  alert(shopifySaved
+    ? 'Alt Text가 Shopify에 저장되었습니다.'
+    : 'Alt Text가 앱에 저장되었습니다. (Shopify 연동이 없거나 저장에 실패하여 앱에만 저장됨)');
+  closeMetafieldPopup();
+
+  saveBtn.disabled = false;
+  saveBtn.textContent = '저장';
+}
+
+// 팝업 외부 클릭 시 닫기
+document.addEventListener('click', (e) => {
+  const popup = document.getElementById('metafield-popup');
+  if (popup.style.display === 'block' && !popup.contains(e.target) && !e.target.closest('.thumb-box')) {
+    closeMetafieldPopup();
+  }
+});
+
+// ── 왼쪽 아웃라인: 업데이트 히스토리를 연/월/일 트리로 표시 ──
+let allLogs = [];
+let expandedNodes = new Set();
+let hasAutoExpanded = false;
+
+function buildLogTree(logs) {
+  const tree = {};
+  logs.forEach(entry => {
+    const d = entry.changed_at ? new Date(entry.changed_at) : new Date();
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    tree[y] = tree[y] || {};
+    tree[y][m] = tree[y][m] || {};
+    tree[y][m][day] = tree[y][m][day] || [];
+    tree[y][m][day].push(entry);
+  });
+  return tree;
+}
+
+let expandedLogEntries = new Set();
+
+function renderLogEntry(entry) {
+  const time = entry.changed_at
+    ? new Date(entry.changed_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+    : '-';
+  const entryId = `le-${String(entry.handle || '').replace(/[^a-zA-Z0-9]/g, '')}-${String(entry.changed_at || '').replace(/[^0-9]/g, '')}`;
+
+  // _changed가 있으면(신규 저장분) 실제로 바뀐 필드만 표시. 없으면(예전 기록) 전체 필드 표시.
+  const changedKeys = Array.isArray(entry.data && entry.data._changed) ? entry.data._changed : null;
+  const allEntries = Object.entries(entry.data || {}).filter(([k]) => k !== 'title' && k !== '_changed');
+  const visibleEntries = changedKeys ? allEntries.filter(([k]) => changedKeys.includes(k)) : allEntries;
+
+  const fieldsHtml = visibleEntries.length > 0
+    ? visibleEntries.map(([k, v]) => `<div class="outline-log-field"><b>${esc(k)}</b>: ${esc(String(v || '').slice(0, 100))}</div>`).join('')
+    : '<div class="outline-log-field" style="color:var(--text-dim);">변경된 필드 없음</div>';
+
+  const isExpanded = expandedLogEntries.has(entryId);
+  return `
+    <div class="outline-log-entry ${isExpanded ? 'expanded' : ''}" data-entry-id="${entryId}">
+      <div class="outline-log-header" onclick="event.stopPropagation(); toggleLogEntry('${entryId}')">
+        <span class="outline-log-time">🕒 ${time}</span>
+        <span class="outline-log-chevron">▼</span>
+      </div>
+      <div class="outline-log-body">
+        ${fieldsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function toggleLogEntry(entryId) {
+  const item = document.querySelector(`.outline-log-entry[data-entry-id="${CSS.escape(entryId)}"]`);
+  if (!item) return;
+  const expand = !item.classList.contains('expanded');
+  item.classList.toggle('expanded', expand);
+  if (expand) expandedLogEntries.add(entryId);
+  else expandedLogEntries.delete(entryId);
+}
+
+// 같은 날짜 안에서 같은 제품(handle)의 저장 기록을 하나로 묶는다
+function groupEntriesByHandle(entries) {
+  const groups = {};
+  const order = [];
+  entries.forEach(entry => {
+    const handle = entry.handle || '(알수없음)';
+    if (!groups[handle]) {
+      groups[handle] = [];
+      order.push(handle);
+    }
+    groups[handle].push(entry);
+  });
+  return order.map(handle => {
+    const groupEntries = groups[handle].slice().sort((a, b) => new Date(b.changed_at) - new Date(a.changed_at));
+    const title = (groupEntries[0].data && groupEntries[0].data.title) || handle;
+    return { handle, title, entries: groupEntries };
+  });
+}
+
+function renderProductGroup(group, dayKey) {
+  const pKey = `p:${dayKey}:${group.handle}`;
+  const isExpanded = expandedNodes.has(pKey);
+  return `
+    <div class="outline-node ${isExpanded ? 'expanded' : ''}" data-fullkey="${esc(pKey)}">
+      <div class="outline-row indent-3" onclick="toggleTreeNode('${esc(pKey)}')">
+        <span class="outline-title">${esc(group.title)}</span>
+        <span class="outline-count">${group.entries.length}</span>
+        <span class="outline-chevron">▼</span>
+      </div>
+      <div class="outline-children">
+        ${group.entries.map(renderLogEntry).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderOutlineTree() {
+  const list = document.getElementById('outline-list');
+  if (!list) return;
+
+  if (allLogs.length === 0) {
+    list.innerHTML = '<div class="outline-empty">아직 저장된 업데이트가 없습니다.<br>제품을 저장하면 여기에 연/월/일별로 기록됩니다.</div>';
+    return;
+  }
+
+  const tree = buildLogTree(allLogs);
+  const years = Object.keys(tree).map(Number).sort((a, b) => b - a);
+
+  // 최초 로드 시 가장 최근 연/월/일 경로만 자동으로 펼침
+  if (!hasAutoExpanded && years.length > 0) {
+    const y = years[0];
+    const months = Object.keys(tree[y]).map(Number).sort((a, b) => b - a);
+    const m = months[0];
+    const days = Object.keys(tree[y][m]).map(Number).sort((a, b) => b - a);
+    const day = days[0];
+    expandedNodes.add(`y:${y}`);
+    expandedNodes.add(`m:${y}-${m}`);
+    expandedNodes.add(`d:${y}-${m}-${day}`);
+    hasAutoExpanded = true;
+  }
+
+  list.innerHTML = years.map(y => {
+    const months = Object.keys(tree[y]).map(Number).sort((a, b) => b - a);
+    const yearCount = months.reduce((sum, m) => sum + Object.values(tree[y][m]).reduce((s, arr) => s + arr.length, 0), 0);
+    const yKey = `y:${y}`;
+
+    return `
+      <div class="outline-node ${expandedNodes.has(yKey) ? 'expanded' : ''}" data-fullkey="${yKey}">
+        <div class="outline-row" onclick="toggleTreeNode('${yKey}')">
+          <span class="outline-title">${y}년</span>
+          <span class="outline-count">${yearCount}</span>
+          <span class="outline-chevron">▼</span>
+        </div>
+        <div class="outline-children">
+          ${months.map(m => {
+            const days = Object.keys(tree[y][m]).map(Number).sort((a, b) => b - a);
+            const monthCount = days.reduce((s, d) => s + tree[y][m][d].length, 0);
+            const mKey = `m:${y}-${m}`;
+
+            return `
+              <div class="outline-node ${expandedNodes.has(mKey) ? 'expanded' : ''}" data-fullkey="${mKey}">
+                <div class="outline-row indent-1" onclick="toggleTreeNode('${mKey}')">
+                  <span class="outline-title">${m}월</span>
+                  <span class="outline-count">${monthCount}</span>
+                  <span class="outline-chevron">▼</span>
+                </div>
+                <div class="outline-children">
+                  ${days.map(d => {
+                    const entries = tree[y][m][d].slice().sort((a, b) => new Date(b.changed_at) - new Date(a.changed_at));
+                    const dKey = `d:${y}-${m}-${d}`;
+                    const productGroups = groupEntriesByHandle(entries);
+
+                    return `
+                      <div class="outline-node ${expandedNodes.has(dKey) ? 'expanded' : ''}" data-fullkey="${dKey}">
+                        <div class="outline-row indent-2" onclick="toggleTreeNode('${dKey}')">
+                          <span class="outline-title">${d}일</span>
+                          <span class="outline-count">${entries.length}</span>
+                          <span class="outline-chevron">▼</span>
+                        </div>
+                        <div class="outline-children">
+                          ${productGroups.map(g => renderProductGroup(g, dKey)).join('')}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleTreeNode(fullKey) {
+  const node = document.querySelector(`.outline-node[data-fullkey="${CSS.escape(fullKey)}"]`);
+  if (!node) return;
+  const expand = !node.classList.contains('expanded');
+  node.classList.toggle('expanded', expand);
+  if (expand) expandedNodes.add(fullKey);
+  else expandedNodes.delete(fullKey);
+}
+
+async function loadAllLogs() {
+  try {
+    const res = await fetch('/api/all_logs');
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    allLogs = data.logs || [];
+    renderOutlineTree();
+    mergeAppData();
+    render();
+  } catch (e) {
+    const list = document.getElementById('outline-list');
+    if (list) list.innerHTML = `<div class="outline-empty">히스토리 로드 실패: ${esc(e.message)}</div>`;
+  }
+}
+
+async function saveProductToBQ(handle) {
+  const product = getProduct(handle);
+  if (!product) return;
+  const btn = document.getElementById(`save-${handle}`);
+
+  const newValues = {
+    description: document.getElementById(`description-${handle}`)?.value ?? '',
+    tags: document.getElementById(`tags-${handle}`)?.value ?? '',
+    category: document.getElementById(`category-${handle}`)?.value ?? '',
+    seo_description: document.getElementById(`seo_description-${handle}`)?.value ?? '',
+  };
+  const previousValues = {
+    description: product.description || '',
+    tags: product.tags || '',
+    category: product.category || '',
+    seo_description: product.seo_description || '',
+  };
+
+  // 실제로 값이 바뀐 필드만 히스토리에 표시하기 위해 변경된 필드 목록을 계산
+  const changedFields = Object.keys(newValues).filter(
+    f => (newValues[f] || '').trim() !== (previousValues[f] || '').trim()
+  );
+
+  if (changedFields.length === 0) {
+    alert('변경된 내용이 없습니다.');
+    return;
+  }
+
+  const fields = {
+    title: product.title,
+    ...newValues,
+    _changed: changedFields,
+  };
+
+  if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
+
+  try {
+    const res = await fetch('/api/save_product', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handle, fields }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    // 화면 반영 규칙: BigQuery에 실제 값이 있는 필드는 항상 BigQuery 값이 우선(override)한다.
+    // BigQuery에 값이 없는 필드만 이번에 저장한 값을 그대로 쓰고 "APP ONLY"로 표시한다.
+    // (category는 BigQuery에 아예 없는 필드라 항상 app 소스)
+    const overridden = [];
+    if (!product._src) product._src = {};
+
+    ['description', 'tags', 'seo_description'].forEach(f => {
+      const bqVal = (product._bq && product._bq[f] || '').trim();
+      if (bqVal) {
+        product[f] = product._bq[f];
+        product._src[f] = 'bq';
+        if ((fields[f] || '').trim() !== bqVal) overridden.push(f);
+        const input = document.getElementById(`${f}-${handle}`);
+        if (input) input.value = f === 'description' ? stripHtml(bqVal) : bqVal;
+      } else {
+        product[f] = fields[f];
+        product._src[f] = fields[f] ? 'app' : 'bq';
+      }
+      applyFieldSourceUI(handle, f, product._src[f]);
+    });
+
+    product.category = fields.category;
+    product._src.category = fields.category ? 'app' : 'bq';
+    applyFieldSourceUI(handle, 'category', product._src.category);
+
+    if (btn) btn.textContent = overridden.length ? '✓ 저장됨 (BQ 우선)' : '✓ 저장됨';
+
+    // 새 로그를 히스토리 트리에 즉시 반영 (해당 연/월/일 경로 자동 펼침) — 실제 입력값 그대로 기록
+    const now = new Date();
+    const newEntry = { handle, changed_at: now.toISOString(), data: fields };
+    allLogs.unshift(newEntry);
+    expandedNodes.add(`y:${now.getFullYear()}`);
+    expandedNodes.add(`m:${now.getFullYear()}-${now.getMonth() + 1}`);
+    expandedNodes.add(`d:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`);
+    renderOutlineTree();
+
+    if (overridden.length > 0) {
+      alert(
+        `저장은 완료됐지만, 다음 필드는 BigQuery에 이미 값이 있어 화면에는 BigQuery 값이 우선 표시됩니다:\n${overridden.join(', ')}\n\n(입력하신 내용은 히스토리에는 기록되었습니다)`
+      );
+    }
+
+    setTimeout(() => {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 BigQuery에 저장'; }
+    }, 1500);
+  } catch (e) {
+    alert('저장 실패: ' + e.message);
+    if (btn) { btn.disabled = false; btn.textContent = '💾 BigQuery에 저장'; }
+  }
+}
+
+loadProducts();
+loadAllLogs();
+</script>
+</body>
+</html>
