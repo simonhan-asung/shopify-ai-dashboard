@@ -43,19 +43,25 @@ DRIVE_FOLDER_ID = os.getenv("DRIVE_FOLDER_ID")  # 특정 폴더에 저장하고 
 GOOGLE_OAUTH_CLIENT_SECRET_JSON = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET_JSON")
 GOOGLE_OAUTH_CLIENT_SECRET_FILE = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET_FILE", "oauth_client_secret.json")
 GOOGLE_OAUTH_TOKEN_FILE = os.getenv("GOOGLE_OAUTH_TOKEN_FILE", "drive_token.json")
-DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive"]
+
+# [수정된 부분 1] 권한(Scope)에 BigQuery 추가
+DRIVE_SCOPES = [
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/bigquery"
+]
+
 # Gemini 설정 (3.6 Flash 모델로 고정)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 SHOPIFY_STORE_URL = os.getenv("SHOPIFY_STORE_URL")
 SHOPIFY_ACCESS_TOKEN = os.getenv("SHOPIFY_ACCESS_TOKEN")
+
+# [수정된 부분 2] 서비스 계정 대신 통합 OAuth 토큰을 읽도록 수정
 def get_bq_client():
-    if GOOGLE_APPLICATION_CREDENTIALS:
-        credentials = service_account.Credentials.from_service_account_file(
-            GOOGLE_APPLICATION_CREDENTIALS,
-            scopes=["https://www.googleapis.com/auth/cloud-platform"],
-        )
-        return bigquery.Client(project=BQ_PROJECT_ID, credentials=credentials)
+    if os.path.exists(GOOGLE_OAUTH_TOKEN_FILE):
+        creds = OAuthCredentials.from_authorized_user_file(GOOGLE_OAUTH_TOKEN_FILE, DRIVE_SCOPES)
+        return bigquery.Client(project=BQ_PROJECT_ID, credentials=creds)
     return bigquery.Client(project=BQ_PROJECT_ID)
+
 def get_gemini_client():
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY가 .env 파일에 설정되어 있지 않습니다.")
@@ -322,7 +328,7 @@ def api_upload_excel():
                     sku_list.append(sku)
                     sku_order[sku] = idx
         if not sku_list:
-            return jsonify({"error": "엑셀에서 SKU(code) 목록을 찾을 수 없습니다."}), 400
+            return jsonify({"error": "엑셀에서 SKU(code) 목록을 찾을 수 정을 찾을 수 없습니다."}), 400
         client = get_bq_client()
         job_config = bigquery.QueryJobConfig(
             query_parameters=[
